@@ -17,6 +17,7 @@ a plain-text summary for the agent to relay. Standard library only.
 # Import standard packages
 import argparse
 import json
+import re
 import sys
 from collections import defaultdict
 from datetime import date, timedelta
@@ -51,6 +52,21 @@ WEEK_ENDS = {"mon": 6, "sun": 5}
 LONG_PERIOD_DAYS = 45
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
+
+# Personal data that must never reach the page. A card number is 13–19 digits,
+# optionally grouped by spaces or dashes, that passes the Luhn checksum; it is
+# masked to its last 4. Labeled secrets (CVV, expiry, account and routing numbers)
+# lose their value, and SSNs and email addresses are removed outright.
+CARD_NUMBER = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
+LABELED_SECRET = re.compile(
+    r"\b(cvv2?|cvc2?|cid|csc|security code|exp(?:iry|iration|ires)?\.?|valid thru"
+    r"|good thru|acct|account(?: number| no\.?)?|a/c|routing(?: number| no\.?)?|aba)"
+    r"\b[\s:#.-]*\d[\d/ -]*\d",
+    re.IGNORECASE,
+)
+SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+REDACTED = "[redacted]"
 
 # Currencies whose amounts print with a leading "$" in the terminal summary.
 DOLLAR_CURRENCIES = {"USD", "CAD", "AUD", "NZD", "SGD", "HKD"}
@@ -105,13 +121,19 @@ class Statements:
             currencies.add((meta.get("currency") or "USD").upper())
 
             key, label = card_identity(meta, path)
+            given = re.sub(r"\D", "", str(meta.get("card_last4") or ""))
+            if len(given) > 4:
+                self.warnings.append(
+                    f"{path.name}: statement.card_last4 has {len(given)} digits; "
+                    "kept only the last 4. Never record the full card number"
+                )
             card = cards.get(key)
             if card is None:
                 card = cards[key] = {
                     "id": f"c{len(cards) + 1}",
                     "label": label,
                     "issuer": clean(meta.get("issuer")),
-                    "last4": clean(meta.get("card_last4")),
+                    "last4": last_four(meta.get("card_last4")),
                     "files": [],
                     "periods": [],
                     "notes": empty_notes(),
@@ -279,7 +301,7 @@ def card_identity(meta: dict, path: Path) -> tuple[str, str]:
     """
     Key a statement's card by issuer and last 4 digits, and pick its display label.
     """
-    issuer, last4 = clean(meta.get("issuer")), clean(meta.get("card_last4"))
+    issuer, last4 = clean(meta.get("issuer")), last_four(meta.get("card_last4"))
     if issuer or last4:
         key = f"{(issuer or '').lower()}|{last4 or ''}"
     else:
@@ -287,6 +309,14 @@ def card_identity(meta: dict, path: Path) -> tuple[str, str]:
     parts = [issuer, f"••{last4}" if last4 else None]
     label = clean(meta.get("card_name")) or " ".join(p for p in parts if p) or path.stem
     return key, label
+
+
+def last_four(value) -> str | None:
+    """
+    Keep only the last 4 digits of a card number field, or None without 4 digits.
+    """
+    digits = re.sub(r"\D", "", str(value or ""))
+    return digits[-4:] if len(digits) >= 4 else None
 
 
 def empty_notes() -> dict:
@@ -679,9 +709,70 @@ class Site:
 
     def __init__(self, payload: dict):
         """
-        Initialize the Site object with the payload from Analysis.build().
+        Initialize the Site object with the payload from Analysis.build(), scrubbing
+        personal data from every string in it before anything is rendered.
         """
-        self.payload = payload
+        self.redactions: list[str] = []
+        self.payload = self.scrub(payload, "")
+
+    def scrub(self, value, where: str):
+        """
+        Routine responsible for redacting personal data from every string in a value.
+
+        Args:
+            value: A payload value: dict, list, string or scalar.
+            where (str): Its path in the payload, for the redaction report.
+
+        Returns:
+            The value with card numbers masked and other secrets removed.
+        """
+        if isinstance(value, dict):
+            return {
+                key: self.scrub(item, f"{where}.{key}") for key, item in value.items()
+            }
+        if isinstance(value, list):
+            return [self.scrub(item, f"{where}[{i}]") for i, item in enumerate(value)]
+        if not isinstance(value, str):
+            return value
+
+        found = []
+
+        def mask_card(match: re.Match) -> str:
+            digits = re.sub(r"\D", "", match.group())
+            if not luhn_valid(digits):
+                return match.group()
+            found.append("card number")
+            return f"••••{digits[-4:]}"
+
+        def drop_secret(match: re.Match) -> str:
+            found.append(match.group(1).lower())
+            return f"{match.group(1)} {REDACTED}"
+
+        text = CARD_NUMBER.sub(mask_card, value)
+        text = LABELED_SECRET.sub(drop_secret, text)
+        for pattern, kind in ((SSN, "SSN"), (EMAIL, "email")):
+            text, count = pattern.subn(REDACTED, text)
+            found += [kind] * count
+        # Report where and what kind, never the value itself.
+        self.redactions += [f"{kind} at {where.lstrip('.')}" for kind in found]
+        return text
+
+    def redaction_notes(self) -> list[str]:
+        """
+        One warning summarizing what was redacted, so the agent can fix the JSON.
+        """
+        if not self.redactions:
+            return []
+        listed = ", ".join(self.redactions[:10])
+        more = (
+            f" and {len(self.redactions) - 10} more"
+            if len(self.redactions) > 10
+            else ""
+        )
+        return [
+            f"redacted {len(self.redactions)} piece(s) of personal data from the page "
+            f"({listed}{more}). Remove them from the transactions JSON too"
+        ]
 
     def write(self, out_dir: Path) -> Path:
         """
@@ -693,9 +784,22 @@ class Site:
         Returns:
             Path: The written index.html.
         """
-        # "<" only occurs inside JSON strings, where < is equivalent; this keeps
+        # "<" only occurs inside JSON strings, where \u003c is equivalent; this keeps
         # a merchant name like "</script>" from ending the data block.
         data = json.dumps(self.payload, ensure_ascii=False, separators=(",", ":"))
+        # Last line of defense: never write a page whose text still holds a card
+        # number. Only strings are checked; numbers like shares are not card data.
+        leaks = [
+            m.group()
+            for text in strings(self.payload)
+            for m in CARD_NUMBER.finditer(text)
+            if luhn_valid(re.sub(r"\D", "", m.group()))
+        ]
+        if leaks:
+            raise ValueError(
+                f"refusing to write the site: {len(leaks)} possible card number(s) "
+                "remain in the page data"
+            )
         title = "Statements · " + self.payload["period"]["label"]
         html = (ASSETS / "template.html").read_text(encoding="utf-8")
         for token, value in (
@@ -790,6 +894,35 @@ class Site:
         return "\n".join(lines)
 
 
+def strings(value):
+    """
+    Yield every string inside a payload value, however deeply nested.
+    """
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from strings(item)
+    elif isinstance(value, str):
+        yield value
+
+
+def luhn_valid(digits: str) -> bool:
+    """
+    Check the Luhn checksum that every payment card number satisfies.
+    """
+    if not 13 <= len(digits) <= 19:
+        return False
+    total = 0
+    for i, char in enumerate(reversed(digits)):
+        n = int(char)
+        if i % 2:
+            n = n * 2 - 9 if n > 4 else n * 2
+        total += n
+    return total % 10 == 0
+
+
 def money(value: float, currency: str) -> str:
     """
     Format an amount for the terminal, e.g. "$1,234.50" or "1,234.50 EUR".
@@ -837,6 +970,7 @@ def main() -> None:
         statements = Statements(args.inputs)
         payload = Analysis(statements, args.weeks, notes).build()
         site = Site(payload)
+        statements.warnings += site.redaction_notes()
         out_file = site.write(args.out)
     except SchemaError as error:
         print(error, file=sys.stderr)

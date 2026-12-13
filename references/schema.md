@@ -37,6 +37,12 @@ Fictional examples: `examples/sample-visa.json` and `examples/sample-mastercard.
 
 ## Rules
 
+- **No personal data:** the file holds only what the dashboard needs. Never add
+  fields for, or text containing, a full card number, CVV, expiry date, account or
+  routing number, or the cardholder's name, address, phone, email, date of birth or
+  SSN. `card_last4` is the only card identifier. The build masks or redacts
+  anything that slips through and warns, but the JSON must be clean too.
+
 - **Card identity:** files with the same `issuer` and `card_last4` (compared
   case-insensitively) are one card. Their transactions merge, and rows repeated
   across those files (same date, amount, type and description) are kept once. Rows

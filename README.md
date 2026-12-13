@@ -88,6 +88,10 @@ open /tmp/sample-viz/index.html
 
 ## Privacy
 
-Everything runs locally. `.gitignore` excludes PDFs, OFX files,
+Everything runs locally. The skill keeps only the last 4 digits of each card, and
+never carries full card numbers, CVVs, expiry dates, account numbers or the
+cardholder's personal details into the dashboard. The build script masks or
+redacts any that slip through, and refuses to write a page that still contains a
+card number. `.gitignore` excludes PDFs, OFX files,
 `*.transactions.json`, and `*-viz/` output folders, so real statements don't end
 up in git.
