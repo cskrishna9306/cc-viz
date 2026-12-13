@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="dark" />
+    <title>__TITLE__</title>
+    <style>
+      /*__CSS__*/
+    </style>
+  </head>
+  <body>
+    <main class="viz-root">
+      <header class="top">
+        <p class="eyebrow" id="issuer"></p>
+        <h1 id="period"></h1>
+      </header>
+
+      <nav class="scopes" id="scopes" aria-label="Cards" hidden></nav>
+
+      <section id="dashboard">
+        <section class="tiles" id="tiles" aria-label="Summary"></section>
+        <article class="card" id="card-summary" hidden>
+          <header class="card-h">
+            <div>
+              <h2>Summary</h2>
+              <p class="sub">
+                Highlights from this period and ideas to spend less
+              </p>
+            </div>
+          </header>
+          <div class="summary-cols">
+            <section class="summary-col" id="summary-insights">
+              <h3>Highlights</h3>
+              <ul></ul>
+            </section>
+            <section class="summary-col advice" id="summary-advice">
+              <h3>Ways to spend less</h3>
+              <ul></ul>
+            </section>
+          </div>
+        </article>
+
+        <div class="grid two">
+          <article class="card" id="card-weeks">
+            <header class="card-h">
+              <div>
+                <h2>When did you spend?</h2>
+                <p class="sub" id="weeks-sub"></p>
+              </div>
+              <div class="controls">
+                <label class="switch"
+                  ><input type="checkbox" id="sort-weeks" /> Sort by
+                  amount</label
+                >
+                <button class="ghost table-toggle" type="button">Table</button>
+              </div>
+            </header>
+            <div class="chart" id="weeks-chart"></div>
+          </article>
+
+          <article class="card" id="card-pie">
+            <header class="card-h">
+              <div>
+                <h2>Each week's share</h2>
+                <p class="sub">How much of total spending fell in each week</p>
+              </div>
+              <div class="controls">
+                <button class="ghost table-toggle" type="button">Table</button>
+              </div>
+            </header>
+            <div class="chart" id="pie-chart"></div>
+          </article>
+        </div>
+
+        <!-- Location charts stack on the left, categories sit beside them. -->
+        <div class="grid" id="breakdown-grid">
+          <div class="stack" id="location-stack"></div>
+
+          <article class="card" id="card-cats">
+            <header class="card-h">
+              <div>
+                <h2>What did you spend on?</h2>
+                <p class="sub">
+                  By category · click a bar to list its transactions
+                </p>
+              </div>
+              <div class="controls">
+                <button class="ghost table-toggle" type="button">Table</button>
+              </div>
+            </header>
+            <div class="chart" id="cats-chart"></div>
+          </article>
+        </div>
+
+        <article class="card" id="card-tiers">
+          <header class="card-h">
+            <div>
+              <h2>Big purchases</h2>
+              <p class="sub" id="tiers-sub"></p>
+            </div>
+          </header>
+          <div class="chart" id="strip-chart"></div>
+          <div class="tier-cards" id="tier-cards"></div>
+        </article>
+      </section>
+
+      <section id="compare" hidden>
+        <section
+          class="tiles card-tiles"
+          id="card-tiles"
+          aria-label="Cards"
+        ></section>
+
+        <article class="card" id="card-split">
+          <header class="card-h">
+            <div>
+              <h2>Which card did you use?</h2>
+              <p class="sub">Click a bar to list that card's transactions</p>
+            </div>
+            <div class="controls">
+              <button class="ghost table-toggle" type="button">Table</button>
+            </div>
+          </header>
+          <div class="chart" id="split-chart"></div>
+        </article>
+
+        <article class="card" id="card-weekly-cards">
+          <header class="card-h">
+            <div>
+              <h2>When did you spend, by card?</h2>
+              <p class="sub" id="weekly-cards-sub"></p>
+            </div>
+            <div class="controls">
+              <button class="ghost table-toggle" type="button">Table</button>
+            </div>
+          </header>
+          <div class="legend-row" id="weekly-cards-legend"></div>
+          <div class="chart" id="weekly-cards-chart"></div>
+        </article>
+
+        <article class="card" id="card-category-cards">
+          <header class="card-h">
+            <div>
+              <h2>What did you spend on, by card?</h2>
+              <p class="sub">Which card each category was charged to</p>
+            </div>
+            <div class="controls">
+              <button class="ghost table-toggle" type="button">Table</button>
+            </div>
+          </header>
+          <div class="legend-row" id="category-cards-legend"></div>
+          <div class="chart" id="category-cards-chart"></div>
+        </article>
+      </section>
+
+      <article class="card" id="card-txns">
+        <header class="card-h">
+          <div>
+            <h2>Transactions</h2>
+            <p class="sub" id="txn-sub"></p>
+          </div>
+          <div class="controls">
+            <div
+              class="segmented"
+              id="txn-sort"
+              role="group"
+              aria-label="Sort transactions"
+            >
+              <button type="button" data-sort="date">
+                Date<span class="dir"></span>
+              </button>
+              <button type="button" data-sort="amount">
+                Amount<span class="dir"></span>
+              </button>
+            </div>
+            <span class="chip" id="filter-chip" hidden
+              ><span></span
+              ><button type="button" aria-label="Clear filter">×</button></span
+            >
+            <input
+              type="search"
+              id="search"
+              placeholder="Search merchant…"
+              aria-label="Search transactions"
+            />
+          </div>
+        </header>
+        <div class="table-wrap"><table class="txns" id="txns"></table></div>
+      </article>
+
+      <footer class="foot">
+        Spending counts purchases, fees, interest and cash advances, net of
+        refunds: each refund is subtracted from the purchase it reverses, so a
+        fully refunded purchase drops out of every chart. Credits that match no
+        purchase (such as cash back) and card payments appear only in the
+        transactions table. Generated locally; this page makes no network
+        requests.
+      </footer>
+    </main>
+    <script type="application/json" id="data">
+      /*__DATA__*/
+    </script>
+    <script>
+      /*__JS__*/
+    </script>
+  </body>
+</html>
