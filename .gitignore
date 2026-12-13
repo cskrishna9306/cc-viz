@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- cc-viz: never commit real statements or their outputs ---
+*.pdf
+*.ofx
+*.qfx
+*.transactions.json
+*-viz/
+statements/
