@@ -379,12 +379,13 @@ svg .axis-name {
 }
 
 /* Donut and legends */
-/* Donut centered, its legend below in two columns. */
+/* Legend beside the donut; it wraps below when the card is too narrow. */
 .donut-wrap {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 16px;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
 }
 .donut-center .big {
   fill: var(--text-primary);
@@ -395,12 +396,8 @@ svg .axis-name {
   list-style: none;
   margin: 0;
   padding: 0;
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-flow: column;
-  column-gap: 16px;
-  row-gap: 2px;
+  flex: 1;
+  min-width: 240px;
 }
 .legend li {
   display: grid;
@@ -419,9 +416,8 @@ svg .axis-name {
   white-space: nowrap;
 }
 .legend .nm small {
-  display: block;
   color: var(--text-secondary);
-  font-size: 12px;
+  margin-left: 6px;
 }
 .legend .amt,
 .legend .pct {
@@ -726,12 +722,6 @@ td .card-cell {
 @media (max-width: 860px) {
   .grid.two {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 480px) {
-  .legend {
-    grid-template-columns: 1fr;
-    grid-auto-flow: row;
   }
   .tiles {
     grid-template-columns: 1fr 1fr;

@@ -518,9 +518,8 @@ class Dashboard {
   show(view) {
     this.view = view;
     this.renderTiles();
-    // The donut goes first: the weekly columns grow to match its card's height.
-    this.renderDonut();
     this.renderWeeks();
+    this.renderDonut();
     this.renderLocations();
     this.renderCategories();
     this.renderTiers();
@@ -630,7 +629,7 @@ class Dashboard {
     box.innerHTML = "";
     const weeks = this.view.weeks;
     const width = Math.max(280, box.clientWidth);
-    const height = this.weeksHeight(box);
+    const height = 280;
     const m = { top: 24, right: 4, bottom: 46, left: 52 };
     const plotH = height - m.top - m.bottom;
     const ticks = niceTicks(Math.max(...weeks.map((w) => w.total)));
@@ -743,16 +742,6 @@ class Dashboard {
     );
   }
 
-  /** 280px, or the donut chart's height when the two cards sit side by side. */
-  weeksHeight(box) {
-    const pie = document.querySelector("#pie-chart");
-    const sideBySide =
-      Math.abs(
-        pie.getBoundingClientRect().top - box.getBoundingClientRect().top,
-      ) < 4;
-    return sideBySide ? Math.max(280, pie.clientHeight) : 280;
-  }
-
   /** Place columns in calendar or descending order. */
   layoutWeeks(animate) {
     const sorted = document.querySelector("#sort-weeks").checked;
@@ -819,7 +808,7 @@ class Dashboard {
     box.innerHTML = "";
     const wrap = el("div", { class: "donut-wrap" });
     box.append(wrap);
-    const size = 200;
+    const size = 220;
     const outer = size / 2;
     const inner = outer * 0.62;
     const root = svg(
@@ -835,9 +824,6 @@ class Dashboard {
     );
     const legend = el("ul", { class: "legend" });
     wrap.append(legend);
-    // Fill the two legend columns top to bottom, so weeks read in order.
-    const slices = this.donutSlices();
-    legend.style.gridTemplateRows = `repeat(${Math.ceil(slices.length / 2)}, auto)`;
     const total = this.view.summary.total;
     const point = (angle, radius) => [
       outer + radius * Math.cos(angle),
@@ -845,6 +831,7 @@ class Dashboard {
     ];
 
     let angle = -Math.PI / 2;
+    const slices = this.donutSlices();
     for (const slice of slices) {
       const sweep = total ? (slice.total / total) * Math.PI * 2 : 0;
       let path = null;
